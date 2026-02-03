@@ -151,6 +151,19 @@ MedAssets/
 
 ## Inicio Rápido
 
+### Método 1: Script de Inicio Rápido (Recomendado)
+
+```bash
+git clone https://github.com/Suggus1899/MedAseets.git
+cd MedAseets
+chmod +x quick-start.sh
+./quick-start.sh
+```
+
+El script te guiará por la configuración inicial.
+
+### Método 2: Inicio Manual con Docker
+
 ### Prerrequisitos
 - Node.js 18+ 
 - Docker & Docker Compose
@@ -215,11 +228,18 @@ npm run start:dev
 
 ## Documentación
 
-- [Guía de Desarrollo](GUÍA_DESARROLLO.md) - Guía completa de desarrollo paso a paso
-- [Backend README](backend/README.md) - Documentación del backend
-- [Frontend README](frontend/README.md) - Documentación del frontend
-- [Worker README](worker/README.md) - Documentación del worker
-- [Mobile README](mobile/README.md) - Documentación de la app móvil
+### Guías Principales
+- 📚 [**Guía de Instalación (SETUP.md)**](SETUP.md) - Instalación paso a paso con Docker y local
+- 🏗️ [**Arquitectura del Sistema (ARCHITECTURE.md)**](ARCHITECTURE.md) - Diseño y componentes del sistema
+- 📖 [**Guía de Desarrollo (GUÍA_DESARROLLO.md)**](GUÍA_DESARROLLO.md) - Desarrollo paso a paso del MVP
+- 🤝 [**Guía de Contribución (CONTRIBUTING.md)**](CONTRIBUTING.md) - Cómo contribuir al proyecto
+- 🔧 [**Solución de Problemas (TROUBLESHOOTING.md)**](TROUBLESHOOTING.md) - Problemas comunes y soluciones
+
+### Documentación por Servicio
+- [Backend README](backend/README.md) - API Backend NestJS
+- [Frontend README](frontend/README.md) - Web App React
+- [Worker README](worker/README.md) - Worker Service
+- [Mobile README](mobile/README.md) - App Móvil/PWA
 
 ## Tecnologías
 
