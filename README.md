@@ -1,5 +1,8 @@
 # Sistema de Inventario y Mantenimiento de Equipos Médicos
 
+[![CI/CD Pipeline](https://github.com/Suggus1899/MedAseets/actions/workflows/ci.yml/badge.svg)](https://github.com/Suggus1899/MedAseets/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 ## Alineación Regional
 - Hospitales de Aragua y Carabobo
   - Ejemplo: Hospital Central de Maracay, Ciudad Hospitalaria Enrique Tejera
@@ -105,3 +108,153 @@ El sistema público de salud ha incorporado equipos de alta tecnología (Rayos X
 - Documentar arquitectura, ERD, endpoints y manuales de usuario.
 - Medir KPIs básicos (por ejemplo % de mantenimientos preventivos realizados a tiempo, MTTR) con datos del piloto.
 - Preparar pruebas, screenshots y video demo para la defensa.
+
+---
+
+## Estructura del Proyecto
+
+```
+MedAssets/
+├── backend/              # API Backend (NestJS + Prisma + PostgreSQL)
+│   ├── src/
+│   │   ├── assets/      # Módulo de activos
+│   │   ├── work-orders/ # Módulo de órdenes de trabajo
+│   │   ├── spare-parts/ # Módulo de repuestos
+│   │   ├── users/       # Módulo de usuarios
+│   │   ├── auth/        # Autenticación y autorización
+│   │   └── audit/       # Auditoría
+│   ├── prisma/
+│   │   └── schema.prisma
+│   └── Dockerfile
+│
+├── frontend/            # Web App (React + TypeScript + Chakra UI)
+│   ├── src/
+│   │   ├── pages/
+│   │   ├── components/
+│   │   └── services/
+│   └── Dockerfile
+│
+├── worker/              # Worker Service (BullMQ + Redis)
+│   ├── src/
+│   │   ├── jobs/
+│   │   └── processors/
+│   └── Dockerfile
+│
+├── mobile/              # Mobile/PWA App (React Native / Ionic)
+│   └── src/
+│
+├── docker-compose.yml   # Orquestación de servicios
+└── .github/
+    └── workflows/
+        └── ci.yml       # CI/CD Pipeline
+```
+
+## Inicio Rápido
+
+### Prerrequisitos
+- Node.js 18+ 
+- Docker & Docker Compose
+- PostgreSQL 15+ (o usar Docker)
+- Redis 7+ (o usar Docker)
+
+### Instalación con Docker
+
+1. Clonar el repositorio:
+```bash
+git clone https://github.com/Suggus1899/MedAseets.git
+cd MedAseets
+```
+
+2. Configurar variables de entorno:
+```bash
+# Backend
+cp backend/.env.example backend/.env
+
+# Frontend
+cp frontend/.env.example frontend/.env
+
+# Worker
+cp worker/.env.example worker/.env
+```
+
+3. Iniciar todos los servicios:
+```bash
+docker-compose up -d
+```
+
+4. Acceder a los servicios:
+- **Frontend**: http://localhost
+- **Backend API**: http://localhost:3000/api
+- **API Docs**: http://localhost:3000/api/docs
+- **MinIO Console**: http://localhost:9001
+- **Mailhog**: http://localhost:8025
+
+### Desarrollo Local
+
+#### Backend
+```bash
+cd backend
+npm install
+npx prisma migrate dev
+npm run start:dev
+```
+
+#### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+#### Worker
+```bash
+cd worker
+npm install
+npm run start:dev
+```
+
+## Documentación
+
+- [Guía de Desarrollo](GUÍA_DESARROLLO.md) - Guía completa de desarrollo paso a paso
+- [Backend README](backend/README.md) - Documentación del backend
+- [Frontend README](frontend/README.md) - Documentación del frontend
+- [Worker README](worker/README.md) - Documentación del worker
+- [Mobile README](mobile/README.md) - Documentación de la app móvil
+
+## Tecnologías
+
+### Backend
+- **NestJS** - Framework Node.js
+- **Prisma** - ORM para PostgreSQL
+- **PostgreSQL** - Base de datos
+- **BullMQ + Redis** - Jobs y colas
+- **Swagger** - Documentación API
+
+### Frontend
+- **React 18** - UI Framework
+- **TypeScript** - Tipado estático
+- **Chakra UI** - Componentes UI
+- **React Query** - State management
+- **Vite** - Build tool
+
+### Worker
+- **BullMQ** - Queue system
+- **Redis** - Cache y broker
+- **TypeScript** - Tipado estático
+
+### DevOps
+- **Docker** - Contenedores
+- **GitHub Actions** - CI/CD
+- **MinIO** - Almacenamiento S3-compatible
+
+## Contribuir
+
+1. Fork el proyecto
+2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
+3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
+4. Push a la rama (`git push origin feature/AmazingFeature`)
+5. Abre un Pull Request
+
+## Licencia
+
+Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para más detalles.

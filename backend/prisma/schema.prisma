@@ -1,0 +1,252 @@
+// This is your Prisma schema file
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Roles and Users
+enum UserRole {
+  ADMIN
+  BIOMEDICAL_MANAGER
+  TECHNICIAN
+  PROVIDER
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  role      UserRole @default(TECHNICIAN)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  assignedWorkOrders WorkOrder[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+// Assets (Medical Equipment)
+enum AssetStatus {
+  OPERATIONAL
+  MAINTENANCE
+  OUT_OF_SERVICE
+  DECOMMISSIONED
+}
+
+model Asset {
+  id               String      @id @default(uuid())
+  code             String      @unique // QR code identifier
+  name             String
+  model            String
+  manufacturer     String
+  serialNumber     String      @unique
+  acquisitionDate  DateTime
+  warrantyExpiry   DateTime?
+  location         String
+  department       String
+  status           AssetStatus @default(OPERATIONAL)
+  maintenanceFrequencyDays Int? // For preventive maintenance scheduling
+  lastMaintenanceDate DateTime?
+  nextMaintenanceDate DateTime?
+  observations     String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  // Relations
+  workOrders WorkOrder[]
+  documents  AssetDocument[]
+
+  @@map("assets")
+}
+
+// Work Orders
+enum WorkOrderType {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+enum WorkOrderStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model WorkOrder {
+  id            String             @id @default(uuid())
+  code          String             @unique // e.g., OT-2024-001
+  type          WorkOrderType
+  status        WorkOrderStatus    @default(PENDING)
+  priority      WorkOrderPriority  @default(MEDIUM)
+  title         String
+  description   String
+  scheduledDate DateTime
+  startedAt     DateTime?
+  completedAt   DateTime?
+  observations  String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  // Relations
+  asset         Asset              @relation(fields: [assetId], references: [id])
+  assetId       String
+  assignedTo    User?              @relation(fields: [assignedToId], references: [id])
+  assignedToId  String?
+  checklistItems WorkOrderChecklistItem[]
+  documents     WorkOrderDocument[]
+  spareParts    WorkOrderSparePart[]
+
+  @@map("work_orders")
+}
+
+// Work Order Checklist Items
+model WorkOrderChecklistItem {
+  id          String    @id @default(uuid())
+  description String
+  isCompleted Boolean   @default(false)
+  order       Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  workOrderId String
+
+  @@map("work_order_checklist_items")
+}
+
+// Spare Parts Inventory
+enum SparePartStatus {
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+model SparePart {
+  id             String          @id @default(uuid())
+  code           String          @unique
+  name           String
+  description    String?
+  manufacturer   String?
+  stockQuantity  Int             @default(0)
+  minStockLevel  Int             @default(0)
+  status         SparePartStatus @default(IN_STOCK)
+  unitPrice      Decimal?        @db.Decimal(10, 2)
+  location       String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  // Relations
+  movements      SparePartMovement[]
+  workOrders     WorkOrderSparePart[]
+
+  @@map("spare_parts")
+}
+
+// Spare Part Movements (IN/OUT)
+enum MovementType {
+  IN
+  OUT
+}
+
+model SparePartMovement {
+  id          String       @id @default(uuid())
+  type        MovementType
+  quantity    Int
+  reason      String
+  reference   String? // e.g., Work Order code, Purchase Order
+  performedBy String
+  createdAt   DateTime     @default(now())
+
+  // Relations
+  sparePart   SparePart    @relation(fields: [sparePartId], references: [id])
+  sparePartId String
+
+  @@map("spare_part_movements")
+}
+
+// Work Order - Spare Part relation (many-to-many)
+model WorkOrderSparePart {
+  id            String    @id @default(uuid())
+  quantityUsed  Int
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  // Relations
+  workOrder     WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  workOrderId   String
+  sparePart     SparePart @relation(fields: [sparePartId], references: [id])
+  sparePartId   String
+
+  @@map("work_order_spare_parts")
+}
+
+// Documents for Assets
+model AssetDocument {
+  id          String   @id @default(uuid())
+  fileName    String
+  fileUrl     String
+  fileType    String
+  description String?
+  uploadedAt  DateTime @default(now())
+
+  // Relations
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  assetId     String
+
+  @@map("asset_documents")
+}
+
+// Documents for Work Orders
+model WorkOrderDocument {
+  id          String    @id @default(uuid())
+  fileName    String
+  fileUrl     String
+  fileType    String
+  description String?
+  uploadedAt  DateTime  @default(now())
+
+  // Relations
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  workOrderId String
+
+  @@map("work_order_documents")
+}
+
+// Audit Log
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  entity     String // e.g., "Asset", "WorkOrder"
+  entityId   String
+  action     AuditAction
+  changes    Json? // Store the diff/changes
+  performedBy User       @relation(fields: [userId], references: [id])
+  userId     String
+  createdAt  DateTime    @default(now())
+
+  @@map("audit_logs")
+}
