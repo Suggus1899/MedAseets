@@ -65,7 +65,7 @@ services:
       - ./backend/prisma:/app/prisma
     networks:
       - medassets-network
-    command: npm run start:dev
+    command: npm run start:prod
 
   # Worker for async jobs
   worker:
@@ -87,7 +87,7 @@ services:
       - ./worker/src:/app/src
     networks:
       - medassets-network
-    command: npm run start:dev
+    command: npm run start
 
   # Frontend Web App
   frontend:

@@ -61,10 +61,7 @@ cp worker/.env.example worker/.env
 
 ```bash
 # Construir e iniciar todos los servicios
-docker-compose up --build
-
-# O en modo detached (en segundo plano)
-docker-compose up -d --build
+npm run docker:up
 ```
 
 **Nota**: La primera vez puede tardar varios minutos mientras descarga las imágenes y construye los contenedores.
@@ -100,7 +97,7 @@ Abre tu navegador y accede a:
 
 ```bash
 # Detener servicios
-docker-compose down
+npm run docker:down
 
 # Detener y eliminar volúmenes (borra todos los datos)
 docker-compose down -v
@@ -166,7 +163,7 @@ npm install
 npx prisma generate
 
 # Ejecutar migraciones
-npx prisma migrate dev --name init
+npm run prisma:migrate
 
 # Iniciar servidor de desarrollo
 npm run start:dev
@@ -191,7 +188,24 @@ npm run dev
 
 El frontend estará disponible en http://localhost:3001
 
-### 6. Configurar Worker
+### 6. Configurar PWA móvil (opcional)
+
+```bash
+cd mobile
+
+# Copiar variables de entorno
+cp .env.example .env
+
+# Instalar dependencias
+npm install
+
+# Iniciar PWA en desarrollo
+npm run dev
+```
+
+La PWA estará disponible en http://localhost:5174
+
+### 7. Configurar Worker
 
 ```bash
 cd worker

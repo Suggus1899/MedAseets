@@ -31,6 +31,18 @@ async function bootstrap() {
     .addTag('spare-parts', 'Gestión de repuestos')
     .addTag('users', 'Gestión de usuarios')
     .addTag('auth', 'Autenticación y autorización')
+    .addTag('audit', 'Auditoría y trazabilidad')
+    .addTag('device-catalog', 'Catálogo de dispositivos y clasificación')
+    .addTag('clinical-records', 'Historias clínicas y turnos')
+    .addTag('personal-autorizado', 'Whitelist de personal autorizado')
+    .addTag('pacientes', 'Pacientes (esquema hospital)')
+    .addTag('admisiones', 'Admisiones hospitalarias')
+    .addTag('encuentros', 'Encuentros clínicos')
+    .addTag('citas', 'Citas médicas')
+    .addTag('interconsultas', 'Interconsultas médicas')
+    .addTag('especialidades', 'Especialidades médicas')
+    .addTag('formato-emergencia', 'Formato de emergencia')
+    .addTag('formato-hospitalizacion', 'Formato de hospitalización')
     .addBearerAuth()
     .build();
 

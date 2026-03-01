@@ -1,0 +1,20 @@
+{
+  "name": "medassets",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "mobile"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\" \"npm run start:dev --workspace=worker\"",
+    "dev:all": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\" \"npm run start:dev --workspace=worker\" \"npm run dev --workspace=mobile\"",
+    "docker:up": "docker-compose up -d --build",
+    "docker:down": "docker-compose down",
+    "docker:restart": "npm run docker:down && npm run docker:up"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

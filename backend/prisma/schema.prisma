@@ -6,44 +6,32 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
-// Roles and Users
-enum UserRole {
-  ADMIN
-  BIOMEDICAL_MANAGER
-  TECHNICIAN
-  PROVIDER
-}
-
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  firstName String
-  lastName  String
-  role      UserRole @default(TECHNICIAN)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(uuid())
+  email      String   @unique
+  password   String
+  firstName  String
+  lastName   String
+  role       String   @default("TECHNICIAN") // Using String instead of enum
+  isActive   Boolean  @default(true)
+  providerId String?  @unique // ID del proveedor OAuth (Keycloak/Auth0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   // Relations
   assignedWorkOrders WorkOrder[]
   auditLogs          AuditLog[]
+  clinicalEntries    ClinicalRecordEntry[]
+  usuarioId          Int?     @unique
+  usuario            Usuario? @relation("UsuarioUser", fields: [usuarioId], references: [id])
 
-  @@map("users")
-}
+  }
 
 // Assets (Medical Equipment)
-enum AssetStatus {
-  OPERATIONAL
-  MAINTENANCE
-  OUT_OF_SERVICE
-  DECOMMISSIONED
-}
-
 model Asset {
   id               String      @id @default(uuid())
   code             String      @unique // QR code identifier
@@ -51,11 +39,14 @@ model Asset {
   model            String
   manufacturer     String
   serialNumber     String      @unique
-  acquisitionDate  DateTime
+  acquisitionDate  DateTime    // Using DateTime (stored as ISO string in SQLite)
   warrantyExpiry   DateTime?
   location         String
   department       String
-  status           AssetStatus @default(OPERATIONAL)
+  status           String      @default("OPERATIONAL") // Using String instead of enum
+  riskClass        String?     // Using String instead of enum
+  category         String?     // Using String instead of enum
+  catalogId        String?
   maintenanceFrequencyDays Int? // For preventive maintenance scheduling
   lastMaintenanceDate DateTime?
   nextMaintenanceDate DateTime?
@@ -66,36 +57,30 @@ model Asset {
   // Relations
   workOrders WorkOrder[]
   documents  AssetDocument[]
+  catalog    MedicalDeviceCatalog? @relation(fields: [catalogId], references: [id])
 
-  @@map("assets")
-}
+  }
+
+model MedicalDeviceCatalog {
+  id         String         @id @default(uuid())
+  name       String         @unique
+  category   DeviceCategory
+  riskClass  RiskClass
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  assets     Asset[]
+
+  }
 
 // Work Orders
-enum WorkOrderType {
-  PREVENTIVE
-  CORRECTIVE
-}
-
-enum WorkOrderStatus {
-  PENDING
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum WorkOrderPriority {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
-}
-
 model WorkOrder {
   id            String             @id @default(uuid())
   code          String             @unique // e.g., OT-2024-001
   type          WorkOrderType
-  status        WorkOrderStatus    @default(PENDING)
-  priority      WorkOrderPriority  @default(MEDIUM)
+  status     String   @default("PENDING")
+  priority   String   @default("MEDIUM")
   title         String
   description   String
   scheduledDate DateTime
@@ -114,8 +99,7 @@ model WorkOrder {
   documents     WorkOrderDocument[]
   spareParts    WorkOrderSparePart[]
 
-  @@map("work_orders")
-}
+  }
 
 // Work Order Checklist Items
 model WorkOrderChecklistItem {
@@ -130,16 +114,9 @@ model WorkOrderChecklistItem {
   workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
   workOrderId String
 
-  @@map("work_order_checklist_items")
-}
+  }
 
 // Spare Parts Inventory
-enum SparePartStatus {
-  IN_STOCK
-  LOW_STOCK
-  OUT_OF_STOCK
-}
-
 model SparePart {
   id             String          @id @default(uuid())
   code           String          @unique
@@ -148,8 +125,8 @@ model SparePart {
   manufacturer   String?
   stockQuantity  Int             @default(0)
   minStockLevel  Int             @default(0)
-  status         SparePartStatus @default(IN_STOCK)
-  unitPrice      Decimal?        @db.Decimal(10, 2)
+  status     String   @default("IN_STOCK")
+  unitPrice      Decimal?        
   location       String?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -158,15 +135,9 @@ model SparePart {
   movements      SparePartMovement[]
   workOrders     WorkOrderSparePart[]
 
-  @@map("spare_parts")
-}
+  }
 
 // Spare Part Movements (IN/OUT)
-enum MovementType {
-  IN
-  OUT
-}
-
 model SparePartMovement {
   id          String       @id @default(uuid())
   type        MovementType
@@ -180,8 +151,7 @@ model SparePartMovement {
   sparePart   SparePart    @relation(fields: [sparePartId], references: [id])
   sparePartId String
 
-  @@map("spare_part_movements")
-}
+  }
 
 // Work Order - Spare Part relation (many-to-many)
 model WorkOrderSparePart {
@@ -196,8 +166,7 @@ model WorkOrderSparePart {
   sparePart     SparePart @relation(fields: [sparePartId], references: [id])
   sparePartId   String
 
-  @@map("work_order_spare_parts")
-}
+  }
 
 // Documents for Assets
 model AssetDocument {
@@ -212,8 +181,7 @@ model AssetDocument {
   asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
   assetId     String
 
-  @@map("asset_documents")
-}
+  }
 
 // Documents for Work Orders
 model WorkOrderDocument {
@@ -228,16 +196,9 @@ model WorkOrderDocument {
   workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
   workOrderId String
 
-  @@map("work_order_documents")
-}
+  }
 
 // Audit Log
-enum AuditAction {
-  CREATE
-  UPDATE
-  DELETE
-}
-
 model AuditLog {
   id         String      @id @default(uuid())
   entity     String // e.g., "Asset", "WorkOrder"
@@ -248,5 +209,772 @@ model AuditLog {
   userId     String
   createdAt  DateTime    @default(now())
 
-  @@map("audit_logs")
-}
+  }
+
+model ClinicalRecordEntry {
+  id          String            @id @default(uuid())
+  shift      String
+  entryType  String
+  notes       String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  patient     Paciente          @relation(fields: [patientId], references: [id])
+  patientId   Int
+  author      User?             @relation(fields: [authorId], references: [id])
+  authorId    String?
+
+  }
+
+// ============================================
+// PERSONAL AUTORIZADO - Whitelist de empleados
+// ============================================
+model PersonalAutorizado {
+  id               Int      @id @default(autoincrement())
+  ci               String   @unique 
+  nombreCompleto   String   
+  email            String?  
+  rolAutorizado    String   
+  departamento     String?  
+  especialidad     String?  
+  cargo            String?  
+  estado           String   @default("ACTIVO") 
+  fechaIngreso     DateTime 
+  fechaVencimiento DateTime? 
+  motivoBaja       String?  
+  autorizadoPor    String?  
+  registrado       Boolean  @default(false)
+  fechaRegistro    DateTime? stamptz
+  usuarioId        Int?     @unique
+  createdAt        DateTime @default(now()) stamptz()
+  updatedAt        DateTime @updatedAt stamptz()
+
+  usuario          Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([ci])
+  @@index([estado])
+  @@index([rolAutorizado])
+  @@index([registrado])
+  }
+
+// ============================================
+// PACIENTES
+// ============================================
+model Paciente {
+  id               Int      @id @default(autoincrement())
+  nroHistoria      String   @unique 
+  apellidosNombres String   
+  ci               String   @unique 
+  fechaNacimiento  DateTime? 
+  sexo             String?  
+  nacionalidad     String?  
+  direccion        String?  
+  telefono         String?  
+  telefonoEmergencia String? 
+  lugarNacimiento  String?  
+  religion         String?  
+  estado           String?  
+  tipoPaciente     String   @default("PNA") 
+  estadoRegistro   String   @default("PERMANENTE") 
+  createdAt        DateTime @default(now()) stamptz()
+  updatedAt        DateTime @updatedAt stamptz()
+
+  personalMilitar         PersonalMilitar?
+  afiliado                Afiliado?
+  admisiones              Admision[]
+  encuentros              Encuentro[]
+  antecedentes            Antecedente[]
+  citas                   Cita[]                   @relation("CitasPaciente")
+  formatosHospitalizacion FormatoHospitalizacion[]
+  interconsultas          Interconsulta[]
+  clinicalEntries         ClinicalRecordEntry[]
+
+  @@index([ci])
+  @@index([nroHistoria])
+  @@index([estadoRegistro])
+  @@index([tipoPaciente])
+  }
+
+model PersonalMilitar {
+  id            Int    @id @default(autoincrement())
+  pacienteId    Int    @unique
+  grado         String? 
+  componente    String? 
+  unidad        String? 
+  estadoMilitar String? 
+
+  paciente      Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  }
+
+model Afiliado {
+  id                Int      @id @default(autoincrement())
+  pacienteId        Int      @unique
+  nroCarnet         String?  
+  parentesco        String?  
+  titularNombre     String?  
+  titularCi         String?  
+  titularGrado      String?  
+  titularComponente String?  
+  fechaAfiliacion   DateTime? 
+  vigente           Boolean  @default(true)
+  createdAt         DateTime @default(now()) stamptz()
+  updatedAt         DateTime @updatedAt stamptz()
+
+  paciente Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+
+  @@index([titularCi])
+  @@index([nroCarnet])
+  }
+
+model Usuario {
+  id          Int      @id @default(autoincrement())
+  nombre      String   
+  email       String   @unique 
+  password    String   
+  ci          String?  @unique 
+  cargo       String?  
+  especialidad String? 
+  role        String?  
+  createdAt   DateTime @default(now()) stamptz()
+  updatedAt   DateTime @updatedAt stamptz()
+
+  user        User?    @relation("UsuarioUser")
+  especialidades UsuarioEspecialidad[]
+
+  admisionesCreadas         Admision[]           @relation("AdmisionesCreadas")
+  encuentros                Encuentro[]
+  auditorias                HospitalAuditLog[]
+  citas                     Cita[]               @relation("CitasMedico")
+  laboratorios              Laboratorio[]
+  estudiosEspeciales        EstudioEspecial[]
+  electrocardiogramas       Electrocardiograma[]
+  ordenesMedicasOrdena      OrdenMedica[]        @relation("OrdenesMedicasOrdena")
+  ordenesMedicasCumple      OrdenMedica[]        @relation("OrdenesMedicasCumple")
+  evolucionesMedicas        EvolucionMedica[]
+  personalAutorizado        PersonalAutorizado?
+  interconsultasSolicitadas Interconsulta[]      @relation("InterconsultasSolicitadas")
+  interconsultasRecibidas   Interconsulta[]      @relation("InterconsultasRecibidas")
+  horariosDisponibilidad    HorarioMedico[]
+
+  @@index([email])
+  @@index([ci])
+  @@index([especialidad])
+  }
+
+model EspecialidadMedica {
+  id            String   @id 
+  nombre        String   
+  codigo        String   
+  departamento  String   
+  descripcion   String   
+  icono         String?  
+  color         String?  
+  vistaDashboard Json
+  createdAt     DateTime @default(now()) stamptz()
+  updatedAt     DateTime @updatedAt stamptz()
+
+  usuarios UsuarioEspecialidad[]
+
+  @@index([codigo])
+  @@index([departamento])
+  }
+
+model UsuarioEspecialidad {
+  id              Int      @id @default(autoincrement())
+  usuarioId       Int
+  especialidadId  String   
+  isPrimary       Boolean  @default(false)
+  createdAt       DateTime @default(now()) stamptz()
+
+  usuario         Usuario            @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  especialidad    EspecialidadMedica @relation(fields: [especialidadId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, especialidadId])
+  @@index([usuarioId])
+  @@index([especialidadId])
+  }
+
+model Admision {
+  id                Int      @id @default(autoincrement())
+  pacienteId        Int
+  tipo              String?  
+  servicio          String?  
+  diagnosticoIngreso String? 
+  fechaAdmision     DateTime 
+  horaAdmision      String?  
+  fechaAlta         DateTime? 
+  horaAlta          String?  
+  formaIngreso      String?  
+  habitacion        String?  
+  cama              String?  
+  estado            String   @default("ACTIVA") 
+  tipoAlta          String?  
+  firmaFacultativo  String?  
+  observaciones     String?  
+  createdById       Int?
+  createdAt         DateTime @default(now()) stamptz()
+  updatedAt         DateTime @updatedAt stamptz()
+
+  paciente               Paciente                @relation(fields: [pacienteId], references: [id])
+  createdBy              Usuario?                @relation("AdmisionesCreadas", fields: [createdById], references: [id])
+  estanciaHospitalaria   EstanciaHospitalaria?
+  encuentros             Encuentro[]
+  formatoEmergencia      FormatoEmergencia?
+  formatoHospitalizacion FormatoHospitalizacion?
+  interconsultas         Interconsulta[]
+
+  @@index([pacienteId])
+  @@index([fechaAdmision])
+  @@index([tipo])
+  @@index([estado])
+  @@index([servicio])
+  }
+
+model EstanciaHospitalaria {
+  id                   Int      @id @default(autoincrement())
+  admisionId           Int      @unique
+  fechaAlta            DateTime? 
+  diasHosp             Int?
+  diagnosticoIngresoId Int?
+  diagnosticoEgresoId  Int?
+  notas                String?  
+  updatedAt            DateTime @updatedAt stamptz()
+
+  admision           Admision     @relation(fields: [admisionId], references: [id], onDelete: Cascade)
+  diagnosticoIngreso Diagnostico? @relation("ingreso", fields: [diagnosticoIngresoId], references: [id])
+  diagnosticoEgreso  Diagnostico? @relation("egreso", fields: [diagnosticoEgresoId], references: [id])
+  }
+
+model Diagnostico {
+  id          Int      @id @default(autoincrement())
+  codigoCie   String?  
+  descripcion String   
+  tipo        String?  
+  createdAt   DateTime @default(now()) stamptz()
+
+  estanciaIngresos EstanciaHospitalaria[] @relation("ingreso")
+  estanciaEgresos  EstanciaHospitalaria[] @relation("egreso")
+
+  @@index([codigoCie])
+  }
+
+model Encuentro {
+  id               Int      @id @default(autoincrement())
+  pacienteId       Int
+  admisionId       Int?
+  tipo             String   
+  fecha            DateTime 
+  hora             String?  
+  motivoConsulta   String?  
+  enfermedadActual String?  
+  procedencia      String?  
+  nroCama          String?  
+  examenFisico     Json?
+  createdById      Int?
+  createdAt        DateTime @default(now()) stamptz()
+  updatedAt        DateTime @updatedAt stamptz()
+
+  paciente       Paciente               @relation(fields: [pacienteId], references: [id])
+  admision       Admision?              @relation(fields: [admisionId], references: [id])
+  createdBy      Usuario?               @relation(fields: [createdById], references: [id])
+  examenRegional ExamenRegional?
+  impresiones    ImpresionDiagnostica[]
+
+  @@index([pacienteId, fecha])
+  }
+
+model ExamenRegional {
+  id          Int    @id @default(autoincrement())
+  encuentroId Int    @unique
+  piel        String? 
+  cabeza      String? 
+  cuello      String? 
+  torax       String? 
+  pulmones    String? 
+  corazon     String? 
+  abdomen     String? 
+  anoRecto    String? 
+  genitales   String? 
+
+  encuentro   Encuentro @relation(fields: [encuentroId], references: [id], onDelete: Cascade)
+  }
+
+model Antecedente {
+  id           Int      @id @default(autoincrement())
+  pacienteId   Int
+  tipo         String   
+  descripcion  String   
+  registradoEn DateTime @default(now()) stamptz()
+
+  paciente Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  @@index([pacienteId])
+  }
+
+model ImpresionDiagnostica {
+  id          Int      @id @default(autoincrement())
+  encuentroId Int
+  codigoCie   String?  
+  descripcion String?  
+  clase       String   @default("PRESUNTIVO") 
+  createdAt   DateTime @default(now()) stamptz()
+
+  encuentro Encuentro @relation(fields: [encuentroId], references: [id], onDelete: Cascade)
+
+  @@index([codigoCie])
+  @@index([encuentroId])
+  }
+
+model HospitalAuditLog {
+  id         Int      @id @default(autoincrement())
+  tabla      String   
+  registroId Int?
+  usuarioId  Int?
+  accion     String   
+  detalle    Json?
+  creadoEn   DateTime @default(now()) stamptz()
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([tabla])
+  @@index([usuarioId])
+  }
+
+model Cita {
+  id                  Int      @id @default(autoincrement())
+  pacienteId          Int
+  medicoId            Int?
+  fechaCita           DateTime 
+  horaCita            String?  
+  especialidad        String   
+  motivo              String?  
+  estado              String   @default("PROGRAMADA") 
+  notas               String?  
+  recordatorioEnviado Boolean  @default(false)
+  createdAt           DateTime @default(now()) stamptz()
+  updatedAt           DateTime @updatedAt stamptz()
+
+  paciente Paciente @relation("CitasPaciente", fields: [pacienteId], references: [id], onDelete: Cascade)
+  medico   Usuario? @relation("CitasMedico", fields: [medicoId], references: [id])
+
+  @@index([pacienteId])
+  @@index([fechaCita])
+  @@index([estado])
+  }
+
+model FormatoEmergencia {
+  id         Int      @id @default(autoincrement())
+  admisionId Int      @unique
+  motivoConsulta   String? 
+  enfermedadActual String? 
+  antecedentesPersonales String? 
+  antecedentesFamiliares String? 
+  habitosPsicobiologicos String? 
+  fechaExamen  DateTime? 
+  horaExamen   DateTime? 
+  peso         Decimal?  
+  talla        Decimal?  
+  fc           Int?
+  fr           Int?
+  temperatura  Decimal?  
+  taSistolica  Int?
+  taDiastolica Int?
+  examenGeneral String? 
+  piel            String? 
+  cabeza          String? 
+  cuello          String? 
+  torax           String? 
+  pulmones        String? 
+  cardiovascular  String? 
+  abdomen         String? 
+  genital         String? 
+  anoRecto        String? 
+  neurologico     String? 
+  impresionDx     String? 
+  requiereHospitalizacion Boolean @default(false)
+  observaciones           String? 
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  admision Admision @relation(fields: [admisionId], references: [id], onDelete: Cascade)
+  @@index([admisionId])
+  @@index([fechaExamen])
+  }
+
+model FormatoHospitalizacion {
+  id         Int      @id @default(autoincrement())
+  admisionId Int      @unique
+  pacienteId Int
+  fechaCreacion       DateTime @default(now()) stamptz()
+  ultimaActualizacion DateTime @updatedAt stamptz()
+
+  admision Admision @relation(fields: [admisionId], references: [id], onDelete: Cascade)
+  paciente Paciente @relation(fields: [pacienteId], references: [id])
+
+  signosVitales          SignosVitalesHosp[]
+  laboratorios           Laboratorio[]
+  estudiosEspeciales     EstudioEspecial[]
+  electrocardiogramas    Electrocardiograma[]
+  antecedentesDetallados AntecedentesDetallados?
+  examenFuncional        ExamenFuncional?
+  examenFisicoCompleto   ExamenFisicoCompleto?
+  resumenIngreso         ResumenIngreso?
+  ordenesMedicas         OrdenMedica[]
+  evolucionesMedicas     EvolucionMedica[]
+
+  @@index([admisionId])
+  @@index([pacienteId])
+  }
+
+model SignosVitalesHosp {
+  id            Int   @id @default(autoincrement())
+  formatoHospId Int
+  medicoId      Int
+  hora          DateTime 
+  taSistolica  Int?
+  taDiastolica Int?
+  tam          Decimal? 
+  fc           Int?
+  fr           Int?
+  temperatura  Decimal? 
+  spo2         Int?
+  observacion   String?  
+  registradoPor Int?
+  createdAt     DateTime @default(now()) stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  @@index([formatoHospId])
+  }
+
+model HorarioMedico {
+  id              Int      @id @default(autoincrement())
+  usuarioId       Int
+  especialidad    String   
+  diaSemana       Int
+  horaInicio      String   
+  horaFin         String   
+  capacidadPorDia Int
+  activo          Boolean  @default(true)
+  createdAt       DateTime @default(now()) stamptz()
+  updatedAt       DateTime @updatedAt stamptz()
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([especialidad])
+  @@index([diaSemana])
+  @@unique([usuarioId, especialidad, diaSemana])
+  }
+
+model Laboratorio {
+  id            Int    @id @default(autoincrement())
+  formatoHospId Int
+  fecha         DateTime  
+  hora          DateTime? 
+  hgb         Decimal? 
+  hct         Decimal? 
+  vcm         Decimal? 
+  chcm        Decimal? 
+  leucocitos  Decimal? 
+  neutrofilos Decimal? 
+  linfocitos  Decimal? 
+  eosinofilos Decimal? 
+  plaquetas   Decimal? 
+  pt          Decimal? 
+  ptt         Decimal? 
+  inr         Decimal? 
+  fibrinogeno Decimal? 
+  vsg Decimal? 
+  pcr Decimal? 
+  glicemia              Decimal? 
+  urea                  Decimal? 
+  creatinina            Decimal? 
+  amilasa               Decimal? 
+  lipasa                Decimal? 
+  tgo                   Decimal? 
+  tgp                   Decimal? 
+  troponina             Decimal? 
+  fosfatasa_alcalina    Decimal? 
+  bilirrubina_total     Decimal? 
+  bilirrubina_directa   Decimal? 
+  bilirrubina_indirecta Decimal? 
+  acido_urico           Decimal? 
+  proteinas_totales     Decimal? 
+  albumina              Decimal? 
+  globulina             Decimal? 
+  ldh                   Decimal? 
+  colesterol            Decimal? 
+  trigliceridos         Decimal? 
+  sodio   Decimal? 
+  potasio Decimal? 
+  cloro   Decimal? 
+  ferritina Decimal? 
+  dimero_d  Decimal? 
+  ck        Decimal? 
+  ckmb      Decimal? 
+  observaciones String?  
+  registradoPor Int?
+  createdAt     DateTime @default(now()) stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  usuario     Usuario?               @relation(fields: [registradoPor], references: [id])
+
+  @@index([formatoHospId])
+  @@index([fecha])
+  }
+
+model EstudioEspecial {
+  id            Int    @id @default(autoincrement())
+  formatoHospId Int
+  fecha         DateTime  
+  hora          DateTime? 
+  tipoEstudio String  
+  descripcion String  
+  resultado   String? 
+  archivoUrl  String? 
+  registradoPor Int?
+  createdAt     DateTime @default(now()) stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  usuario     Usuario?               @relation(fields: [registradoPor], references: [id])
+
+  @@index([formatoHospId])
+  @@index([fecha])
+  @@index([tipoEstudio])
+  }
+
+model Electrocardiograma {
+  id            Int    @id @default(autoincrement())
+  formatoHospId Int
+  fecha         DateTime  
+  hora          DateTime? 
+  interpretacion String? 
+  ritmo          String? 
+  frecuencia     Int?
+  hallazgos      String? 
+  archivoUrl     String? 
+  registradoPor Int?
+  createdAt     DateTime @default(now()) stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  usuario     Usuario?               @relation(fields: [registradoPor], references: [id])
+
+  @@index([formatoHospId])
+  @@index([fecha])
+  }
+
+model AntecedentesDetallados {
+  id            Int @id @default(autoincrement())
+  formatoHospId Int @unique
+  patologiaBase              String? 
+  alergiaMedicamentos        String? 
+  antecedentesQx             String? 
+  transfusionesSanguineas    String? 
+  traumatismos               String? 
+  hospitalizacionesRecientes String? 
+  madre            String? 
+  padre            String? 
+  hermanos         String? 
+  hermanasCantidad Int?
+  hermanosCantidad Int?
+  hijasCantidad    Int?
+  hijosCantidad    Int?
+  cafeinicos           String?  
+  tabaquicos           String?  
+  ipa                  Decimal? 
+  alcoholicos          String?  
+  drogas               String?  
+  adiccionMedicamentos String?  
+  viajesRecientes         String?  
+  residenciaZona          String?  
+  viviendaTipo            String?  
+  viviendaSalas           Int?
+  viviendaCocina          Boolean?
+  viviendaComedor         Boolean?
+  viviendaBanos           Int?
+  viviendaCuartos         Int?
+  viviendaPersonasCant    Int?
+  servicioElectricidad    Boolean?
+  servicioAguasBlancas    Boolean?
+  servicioAguasResiduales Boolean?
+  servicioGasDomestico    Boolean?
+  servicioAseoUrbano      Boolean?
+  contactoAnimales        String?  
+  vectores                String?  
+  contactoTB              Boolean?
+  privadosLibertad        Boolean?
+  pacienteCovid           Boolean?
+  tosedoresCronicos       Boolean?
+  parejasSexuales         String?  
+  otrosEpidemiologicos    String?  
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  @@index([formatoHospId])
+  }
+
+model ExamenFuncional {
+  id            Int @id @default(autoincrement())
+  formatoHospId Int @unique
+  general          String? 
+  piel             String? 
+  cabeza           String? 
+  ojos             String? 
+  oidos            String? 
+  nariz            String? 
+  boca             String? 
+  garganta         String? 
+  respiratorio     String? 
+  cardiovascular   String? 
+  genitourinario   String? 
+  gastrointestinal String? 
+  nervioso         String? 
+  oma              String? 
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  @@index([formatoHospId])
+  }
+
+model ExamenFisicoCompleto {
+  id            Int    @id @default(autoincrement())
+  formatoHospId Int    @unique
+  fecha         DateTime  @default(now()) 
+  hora          DateTime? 
+  taSistolica  Int?
+  taDiastolica Int?
+  fc           Int?
+  fr           Int?
+  temperatura  Decimal? 
+  spo2         Int?
+  peso         Decimal? 
+  talla        Decimal? 
+  piel         String? 
+  cabeza       String? 
+  ojos         String? 
+  oidos        String? 
+  boca         String? 
+  cuello       String? 
+  cp           String? 
+  abdomen      String? 
+  genitales    String? 
+  extremidades String? 
+  neurologico  String? 
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  @@index([formatoHospId])
+  }
+
+model ResumenIngreso {
+  id            Int    @id @default(autoincrement())
+  formatoHospId Int    @unique
+  fecha         DateTime  
+  hora          DateTime? 
+  motivoConsulta   String? 
+  enfermedadActual String? 
+  antecedentesResumen String? 
+  examenFisicoResumen String? 
+  impresionDxInicial String? 
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  @@index([formatoHospId])
+  }
+
+model OrdenMedica {
+  id            Int   @id @default(autoincrement())
+  formatoHospId Int
+  fecha         DateTime 
+  hora          DateTime 
+  tipoOrden    String  
+  descripcion  String  
+  indicaciones String? 
+  estado            String    @default("PENDIENTE") 
+  fechaCumplimiento DateTime?
+  archivoUrl String? 
+  ordenadoPor Int?
+  cumplidaPor Int?
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  formatoHosp  FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  medicoOrdena Usuario?               @relation("OrdenesMedicasOrdena", fields: [ordenadoPor], references: [id])
+  medicoCumple Usuario?               @relation("OrdenesMedicasCumple", fields: [cumplidaPor], references: [id])
+
+  @@index([formatoHospId])
+  @@index([fecha])
+  @@index([estado])
+  @@index([tipoOrden])
+  }
+
+model EvolucionMedica {
+  id            Int   @id @default(autoincrement())
+  formatoHospId Int
+  fecha         DateTime 
+  hora          DateTime 
+  cama          String?  
+  diasHospitalizacion Int?
+  impresionDx         String? 
+  subjetivo String? 
+  objetivo  String? 
+  taSistolica  Int?
+  taDiastolica Int?
+  fc           Int?
+  fr           Int?
+  spo2         Int?
+  temperatura  Decimal? 
+  piel         String? 
+  cp           String? 
+  abdomen      String? 
+  extremidades String? 
+  neurologico  String? 
+  notas String? 
+  evolucionadoPor Int?
+  createdAt       DateTime @default(now()) stamptz()
+
+  formatoHosp FormatoHospitalizacion @relation(fields: [formatoHospId], references: [id], onDelete: Cascade)
+  medico      Usuario?               @relation(fields: [evolucionadoPor], references: [id])
+
+  @@index([formatoHospId])
+  @@index([fecha])
+  }
+
+model Interconsulta {
+  id         Int   @id @default(autoincrement())
+  pacienteId Int
+  admisionId Int?
+  medicoSolicitanteId Int
+  especialidadOrigen  String 
+  especialidadDestino String 
+  medicoDestinoId     Int?
+  motivoInterconsulta   String  
+  resumenClinico        String? 
+  preguntaEspecifica    String? 
+  diagnosticoPresuntivo String? 
+  prioridad String @default("NORMAL") 
+  estado String @default("PENDIENTE") 
+  respuestaInterconsulta String?   
+  recomendaciones        String?   
+  fechaRespuesta         DateTime? stamptz
+  fechaSolicitud DateTime @default(now()) stamptz()
+  fechaAceptacion DateTime? stamptz
+  createdAt DateTime @default(now()) stamptz()
+  updatedAt DateTime @updatedAt stamptz()
+
+  paciente          Paciente  @relation(fields: [pacienteId], references: [id])
+  admision          Admision? @relation(fields: [admisionId], references: [id])
+  medicoSolicitante Usuario   @relation("InterconsultasSolicitadas", fields: [medicoSolicitanteId], references: [id])
+  medicoDestino     Usuario?  @relation("InterconsultasRecibidas", fields: [medicoDestinoId], references: [id])
+
+  @@index([pacienteId])
+  @@index([medicoSolicitanteId])
+  @@index([medicoDestinoId])
+  @@index([especialidadDestino])
+  @@index([estado])
+  @@index([prioridad])
+  @@index([fechaSolicitud])
+  }

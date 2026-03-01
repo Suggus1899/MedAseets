@@ -24,7 +24,56 @@ El sistema público de salud ha incorporado equipos de alta tecnología (Rayos X
 
 ---
 
-## Stack elegido (Full‑TypeScript / homogéneo)
+## Ejecución del Proyecto
+
+Puedes ejecutar el proyecto con Docker o de forma local (sin Docker).
+
+### Opción 1: Docker (recomendado)
+1. Asegúrate de tener Docker y Docker Compose instalados.
+2. Desde la raíz del proyecto, ejecuta:
+  ```
+  npm run docker:up
+  ```
+3. Accede a:
+  - Backend API: http://localhost:3000
+  - Frontend: http://localhost
+  - Swagger: http://localhost:3000/api/docs
+  - MinIO Console: http://localhost:9001
+  - Mailhog: http://localhost:8025
+
+Para detener:
+```
+npm run docker:down
+```
+
+### Opción 2: Local (sin Docker)
+1. Instala dependencias en todos los paquetes:
+  ```
+  npm install --workspaces
+  ```
+2. Configura variables locales:
+  ```
+  cp backend/.env.example backend/.env
+  cp frontend/.env.example frontend/.env
+  cp worker/.env.example worker/.env
+  cp mobile/.env.example mobile/.env
+  ```
+3. Levanta servicios (backend, frontend, worker):
+  ```
+  npm run dev
+  ```
+4. Si deseas incluir la PWA móvil:
+  ```
+  npm run dev:all
+  ```
+
+Puertos locales:
+- Backend API: http://localhost:3000
+- Frontend web: http://localhost:3001
+- PWA móvil: http://localhost:5174
+
+> Consulta la guía de desarrollo para detalles de configuración y variables de entorno.
+
 - **Backend:** NestJS (TypeScript)
 - **ORM / DB client:** Prisma (Prisma Client + Prisma Migrate)
 - **Base de datos:** PostgreSQL

@@ -123,6 +123,39 @@ jobs:
       run: npm run build
       continue-on-error: true
 
+  # Mobile PWA CI
+  mobile-ci:
+    name: Mobile - Lint & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./mobile
+
+    strategy:
+      matrix:
+        node-version: [18.x]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+
+    - name: Install dependencies
+      run: npm install
+      continue-on-error: true
+
+    - name: Lint
+      run: npm run lint
+      continue-on-error: true
+
+    - name: Build
+      run: npm run build
+      continue-on-error: true
+
   # Worker CI
   worker-ci:
     name: Worker - Lint, Test & Build

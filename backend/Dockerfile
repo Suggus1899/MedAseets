@@ -1,6 +1,8 @@
 # Backend Dockerfile
 FROM node:18-alpine AS builder
 
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
 # Copy package files
@@ -8,7 +10,7 @@ COPY package*.json ./
 COPY prisma ./prisma/
 
 # Install dependencies
-RUN npm ci
+RUN npm install
 
 # Copy source code
 COPY . .
@@ -22,14 +24,16 @@ RUN npm run build
 # Production stage
 FROM node:18-alpine
 
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
 # Install only production dependencies
 COPY package*.json ./
 COPY prisma ./prisma/
 
-RUN npm ci --only=production && \
-    npx prisma generate
+RUN npm install --omit=dev && \
+  npx prisma generate
 
 # Copy built application from builder
 COPY --from=builder /app/dist ./dist

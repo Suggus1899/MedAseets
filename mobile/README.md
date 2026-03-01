@@ -89,7 +89,7 @@ mobile/
 
 ## Configuración
 
-### PWA (Ionic)
+### PWA (Vite)
 
 1. Instalar dependencias:
 ```bash
