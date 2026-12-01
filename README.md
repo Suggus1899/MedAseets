@@ -34,6 +34,7 @@ Aplicación web para crear y editar **mapas mentales colaborativos en tiempo rea
    - Genera una `APP_KEY` (por ejemplo con `cd api && node ace generate:key`).
    - Configura `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` desde Google Cloud Console con la URI de redirección autorizada:
      `http://localhost:3333/api/google/callback`
+   - Define `FRONTEND_URL` con la URL pública del frontend (por defecto `http://localhost:5173`). Se usa para CORS en producción y para redirigir tras el login con Google.
 
 3. **Levantar los servicios**:
 
@@ -55,7 +56,12 @@ Aplicación web para crear y editar **mapas mentales colaborativos en tiempo rea
 - `npm run dev` — Servidor de desarrollo con HMR (`:3333`)
 - `npm run typecheck` — Verificación de tipos TypeScript
 - `npm run lint` — ESLint
-- `npm run test` — Pruebas con Japa
+- `npm run test` — Pruebas con Japa (requieren PostgreSQL; usa una base de datos aparte, por ejemplo `DB_DATABASE=slidedraft_test`, con las migraciones aplicadas)
+
+> Requiere **Node.js 24 o superior** (lo exigen AdonisJS 7 y sus paquetes); las imágenes Docker de desarrollo ya usan `node:24-alpine`.
+
+### Contrato de la API
+Las respuestas de `POST /api/signup` y `POST /api/login` vienen envueltas: `{ "data": { "user": {...}, "token": "..." } }`.
 
 ### Frontend (`client/`)
 - `npm run dev` — Servidor de desarrollo Vite (`:5173`)

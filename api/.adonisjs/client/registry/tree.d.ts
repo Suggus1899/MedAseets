@@ -2,15 +2,19 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  newAccount: {
+    store: typeof routes['new_account.store']
+  }
+  accessTokens: {
+    store: typeof routes['access_tokens.store']
+    destroy: typeof routes['access_tokens.destroy']
+  }
   googleAuth: {
     redirect: typeof routes['google_auth.redirect']
     callback: typeof routes['google_auth.callback']
   }
   profile: {
     show: typeof routes['profile.show']
-  }
-  accessTokens: {
-    destroy: typeof routes['access_tokens.destroy']
   }
   mindMaps: {
     store: typeof routes['mind_maps.store']

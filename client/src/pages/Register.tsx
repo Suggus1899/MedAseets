@@ -57,10 +57,17 @@ export default function Register() {
         return
       }
 
-      localStorage.setItem('token', data.token)
+      const session = data?.data ?? data
+      if (!session?.token) {
+        setError('Respuesta inesperada del servidor. Intenta de nuevo.')
+        setLoading(false)
+        return
+      }
+
+      localStorage.setItem('token', session.token)
       localStorage.setItem(
         'userName',
-        data.user?.fullName || data.user?.username || `${firstName} ${lastName}`.trim()
+        session.user?.fullName || session.user?.username || `${firstName} ${lastName}`.trim()
       )
       navigate('/dashboard', { replace: true })
     } catch {
@@ -154,7 +161,7 @@ export default function Register() {
             autoComplete="new-password"
             required
             minLength={8}
-            maxLength={32}
+            maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Mínimo 8 caracteres"
@@ -170,7 +177,7 @@ export default function Register() {
             autoComplete="new-password"
             required
             minLength={8}
-            maxLength={32}
+            maxLength={128}
             value={passwordConfirmation}
             onChange={(e) => setPasswordConfirmation(e.target.value)}
             placeholder="Repite tu contraseña"

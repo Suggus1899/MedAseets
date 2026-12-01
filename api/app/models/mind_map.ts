@@ -3,7 +3,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 
 export default class MindMap extends BaseModel {
   static selfAssignPrimaryKey = true
-  
+
   @column({ isPrimary: true })
   declare id: string
 
@@ -14,10 +14,10 @@ export default class MindMap extends BaseModel {
   declare ownerId: number | null
 
   @column()
-  declare yjsState: Buffer | null 
+  declare yjsState: Buffer | null
 
   @column()
-  declare snapshot: any | null 
+  declare snapshot: any | null
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

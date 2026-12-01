@@ -7,7 +7,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 
 export default class User extends compose(BaseModel, withAuthFinder(hash)) {
   static accessTokens = DbAccessTokensProvider.forModel(User)
-  
+
   declare currentAccessToken?: AccessToken
 
   @column({ isPrimary: true })
@@ -38,10 +38,10 @@ export default class User extends compose(BaseModel, withAuthFinder(hash)) {
   declare updatedAt: DateTime
 
   get initials() {
-    const [first, last] = this.fullName ? this.fullName.split(' ') : this.email.split('@')
-    if (first && last) {
-      return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
+    const parts = (this.fullName ?? '').trim().split(/\s+/).filter(Boolean)
+    if (parts.length >= 2) {
+      return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase()
     }
-    return `${first.slice(0, 2)}`.toUpperCase()
+    return (parts[0] ?? this.email.split('@')[0]).slice(0, 2).toUpperCase()
   }
 }

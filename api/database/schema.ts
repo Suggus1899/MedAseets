@@ -52,7 +52,7 @@ export class MindMapSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['avatarUrl', 'createdAt', 'email', 'fullName', 'googleId', 'id', 'password', 'updatedAt'] as const
+  static $columns = ['avatarUrl', 'createdAt', 'email', 'fullName', 'googleId', 'id', 'password', 'updatedAt', 'username'] as const
   $columns = UserSchema.$columns
   @column()
   declare avatarUrl: string | null
@@ -70,4 +70,6 @@ export class UserSchema extends BaseModel {
   declare password: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+  @column()
+  declare username: string | null
 }

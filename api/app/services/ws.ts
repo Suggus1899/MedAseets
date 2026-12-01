@@ -31,7 +31,10 @@ class Ws {
     this.booted = true
     this.io = new Server(server.getNodeServer(), {
       cors: {
-        origin: '*',
+        origin:
+          env.get('NODE_ENV') === 'production'
+            ? env.get('FRONTEND_URL', 'http://localhost:5173')
+            : true,
       },
     })
 
@@ -204,7 +207,9 @@ class Ws {
 
   async close() {
     await Promise.allSettled([
-      this.io ? new Promise<void>((resolve) => this.io?.close(() => resolve())) : Promise.resolve(),
+      this.io?.engine
+        ? new Promise<void>((resolve) => this.io?.close(() => resolve()))
+        : Promise.resolve(),
       this.pubClient?.isOpen ? this.pubClient.quit() : Promise.resolve(),
       this.subClient?.isOpen ? this.subClient.quit() : Promise.resolve(),
     ])

@@ -5,7 +5,6 @@ import {
   Route,
   Link,
   useNavigate,
-  useSearchParams,
   useParams,
   Navigate,
 } from 'react-router-dom'
@@ -173,10 +172,17 @@ function Login() {
         return
       }
 
-      localStorage.setItem('token', data.token)
+      const session = data?.data ?? data
+      if (!session?.token) {
+        setError('Respuesta inesperada del servidor. Intenta de nuevo.')
+        setLoading(false)
+        return
+      }
+
+      localStorage.setItem('token', session.token)
       localStorage.setItem(
         'userName',
-        data.user?.fullName || data.user?.username || email || 'Usuario'
+        session.user?.fullName || session.user?.username || email || 'Usuario'
       )
 
       const redirectTo = sessionStorage.getItem('redirectAfterLogin')
@@ -252,24 +258,31 @@ function Login() {
 }
 
 function AuthCallback() {
-  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  // El fragmento se lee una sola vez al montar: en desarrollo React ejecuta los
+  // efectos dos veces y la segunda ya no encontraría el token en la URL.
+  const [session] = useState(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    return {
+      token: params.get('token'),
+      name: (params.get('name') || 'Usuario').split('?')[0],
+    }
+  })
 
   useEffect(() => {
-    const token = searchParams.get('token')
-    const rawName = searchParams.get('name') || 'Usuario'
-    const cleanName = rawName.split('?')[0]
+    // Quita el token de la barra de direcciones y del historial
+    window.history.replaceState(null, '', window.location.pathname)
 
-    if (token) {
-      localStorage.setItem('token', token)
-      localStorage.setItem('userName', cleanName)
+    if (session.token) {
+      localStorage.setItem('token', session.token)
+      localStorage.setItem('userName', session.name)
       const redirectTo = sessionStorage.getItem('redirectAfterLogin')
       sessionStorage.removeItem('redirectAfterLogin')
       navigate(redirectTo || '/dashboard', { replace: true })
     } else {
       navigate('/login', { replace: true })
     }
-  }, [searchParams, navigate])
+  }, [session, navigate])
 
   return (
     <div style={styles.fullCenter}>
@@ -785,7 +798,13 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
   }, [screenToFlowPosition, yNodes])
 
   const handleAutoLayout = useCallback(() => {
-    const currentNodes = Array.from(yNodes.values())
+    // El ancho real de cada nodo solo vive en el estado de React Flow (no en Yjs):
+    // se pasa al layout para que los nodos no se superpongan.
+    const measuredById = new Map(nodes.map((n) => [n.id, n.measured]))
+    const currentNodes = Array.from(yNodes.values()).map((n) => ({
+      ...n,
+      measured: measuredById.get(n.id),
+    }))
     const currentEdges = Array.from(yEdges.values())
     const { nodes: laidOutNodes, edges: laidOutEdges } = computeMindMapLayout(
       currentNodes,
@@ -794,7 +813,10 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
 
     doc.transact(() => {
       for (const n of laidOutNodes) {
-        yNodes.set(n.id, n)
+        // No se guardan las medidas en el documento compartido
+        const stored = { ...n }
+        delete stored.measured
+        yNodes.set(n.id, stored)
       }
       for (const e of laidOutEdges) {
         yEdges.set(e.id, e)
@@ -804,7 +826,7 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
     requestAnimationFrame(() => {
       fitView({ padding: 0.25, duration: 400 })
     })
-  }, [doc, yNodes, yEdges, fitView])
+  }, [doc, nodes, yNodes, yEdges, fitView])
 
   const handleCenterView = useCallback(() => {
     fitView({ padding: 0.25, duration: 350 })

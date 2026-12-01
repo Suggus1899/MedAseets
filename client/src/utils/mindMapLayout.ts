@@ -175,7 +175,14 @@ export function computeMindMapLayout(
   }
 
   const VERTICAL_GAP = 110
-  const HORIZONTAL_GAP = 300
+  // Espacio libre entre un nodo y sus hijos. La distancia entre esquinas se calcula
+  // con el ancho real de cada nodo, para que nunca se superpongan.
+  const HORIZONTAL_GAP = 80
+  const DEFAULT_NODE_WIDTH = 220
+  const widthOf = (id: string): number => {
+    const node = nodeMap.get(id)
+    return node?.measured?.width ?? node?.width ?? DEFAULT_NODE_WIDTH
+  }
 
   const subtreeHeight = new Map<string, number>()
   const measureHeight = (id: string): number => {
@@ -204,8 +211,13 @@ export function computeMindMapLayout(
   positions.set(root.id, { x: 0, y: 0 })
   sideOfNode.set(root.id, 'root')
 
-  const placeSubtree = (id: string, depth: number, centerY: number, dir: 1 | -1) => {
-    positions.set(id, { x: depth * HORIZONTAL_GAP * dir, y: Math.round(centerY) })
+  const placeSubtree = (id: string, parentId: string, centerY: number, dir: 1 | -1) => {
+    const parent = positions.get(parentId) ?? { x: 0, y: 0 }
+    const x =
+      dir === 1
+        ? parent.x + widthOf(parentId) + HORIZONTAL_GAP
+        : parent.x - widthOf(id) - HORIZONTAL_GAP
+    positions.set(id, { x: Math.round(x), y: Math.round(centerY) })
     sideOfNode.set(id, dir === 1 ? 'right' : 'left')
 
     const kids = treeChildren.get(id) || []
@@ -215,7 +227,7 @@ export function computeMindMapLayout(
     let cursorY = centerY - totalH / 2
     for (const kid of kids) {
       const h = subtreeHeight.get(kid) || VERTICAL_GAP
-      placeSubtree(kid, depth + 1, cursorY + h / 2, dir)
+      placeSubtree(kid, id, cursorY + h / 2, dir)
       cursorY += h
     }
   }
@@ -226,7 +238,7 @@ export function computeMindMapLayout(
     let cursorY = -totalH / 2
     for (const kid of kids) {
       const h = subtreeHeight.get(kid) || VERTICAL_GAP
-      placeSubtree(kid, 1, cursorY + h / 2, dir)
+      placeSubtree(kid, root.id, cursorY + h / 2, dir)
       cursorY += h
     }
   }

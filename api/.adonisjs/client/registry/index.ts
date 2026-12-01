@@ -8,6 +8,18 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'new_account.store': {
+    methods: ["POST"],
+    pattern: '/api/signup',
+    tokens: [[0,"api"],[0,"signup"]],
+    types: placeholder as Registry['new_account.store']['types'],
+  },
+  'access_tokens.store': {
+    methods: ["POST"],
+    pattern: '/api/login',
+    tokens: [[0,"api"],[0,"login"]],
+    types: placeholder as Registry['access_tokens.store']['types'],
+  },
   'google_auth.redirect': {
     methods: ["GET","HEAD"],
     pattern: '/api/google/redirect',

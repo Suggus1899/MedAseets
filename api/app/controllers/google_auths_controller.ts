@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
+import env from '#start/env'
 
 export default class GoogleAuthController {
   async redirect({ ally }: HttpContext) {
@@ -13,15 +14,22 @@ export default class GoogleAuthController {
     if (google.hasError()) return response.badRequest(google.getError())
 
     const googleUser = await google.user()
-    const user = await User.firstOrCreate({
-      email: googleUser.email,
-    }, {
-      fullName: googleUser.name,
-      googleId: googleUser.id,
-      avatarUrl: googleUser.avatarUrl,
-    })
+    const user = await User.firstOrCreate(
+      {
+        email: googleUser.email,
+      },
+      {
+        fullName: googleUser.name,
+        googleId: googleUser.id,
+        avatarUrl: googleUser.avatarUrl,
+      }
+    )
     const token = await User.accessTokens.create(user)
-    const frontendUrl = 'http://localhost:5173/auth/callback'
-    return response.redirect(`${frontendUrl}?token=${token.value!.release()}&name=${encodeURIComponent(user.fullName || 'Usuario')}`)
+    const frontendUrl = env.get('FRONTEND_URL', 'http://localhost:5173').replace(/\/+$/, '')
+    const params = new URLSearchParams({
+      token: token.value!.release(),
+      name: user.fullName || 'Usuario',
+    })
+    return response.redirect(`${frontendUrl}/auth/callback#${params.toString()}`)
   }
 }
