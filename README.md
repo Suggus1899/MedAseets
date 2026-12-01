@@ -1,4 +1,4 @@
-# Sistemas III — Mapas Mentales Colaborativos
+# Slide Draft — Mapas Mentales Colaborativos
 
 Aplicación web para crear y editar **mapas mentales colaborativos en tiempo real**, construida con React, React Flow, Yjs (CRDT), AdonisJS, Socket.IO, PostgreSQL y Redis.
 

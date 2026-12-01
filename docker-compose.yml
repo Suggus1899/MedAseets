@@ -3,7 +3,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile.dev
-    container_name: mindmap_api
+    container_name: slidedraft_api
     restart: unless-stopped
     ports:
       - "3333:3333"
@@ -18,13 +18,13 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - mindmap_net
+      - slidedraft_net
 
   client:
     build:
       context: ./client
       dockerfile: Dockerfile.dev
-    container_name: mindmap_client
+    container_name: slidedraft_client
     restart: unless-stopped
     ports:
       - "5173:5173"
@@ -36,36 +36,36 @@ services:
     depends_on:
       - api
     networks:
-      - mindmap_net
+      - slidedraft_net
 
   db:
     image: postgres:16-alpine
-    container_name: mindmap_db
+    container_name: slidedraft_db
     restart: unless-stopped
     ports:
       - "5432:5432"
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
-      POSTGRES_DB: ${DB_DATABASE:-mindmap_db}
+      POSTGRES_DB: ${DB_DATABASE:-slidedraft_db}
     volumes:
-      - mindmap_pg_data:/var/lib/postgresql/data
+      - slidedraft_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_DATABASE:-mindmap_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_DATABASE:-slidedraft_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
-      - mindmap_net
+      - slidedraft_net
 
   redis:
     image: redis:7-alpine
-    container_name: mindmap_redis
+    container_name: slidedraft_redis
     restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
-      - mindmap_redis_data:/data
+      - slidedraft_redis_data:/data
     command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -73,12 +73,12 @@ services:
       timeout: 3s
       retries: 5
     networks:
-      - mindmap_net
+      - slidedraft_net
 
 volumes:
-  mindmap_pg_data:
-  mindmap_redis_data:
+  slidedraft_pg_data:
+  slidedraft_redis_data:
 
 networks:
-  mindmap_net:
+  slidedraft_net:
     driver: bridge
