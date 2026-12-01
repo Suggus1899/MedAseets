@@ -1,151 +1,84 @@
-version: '3.8'
-
 services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    container_name: medassets-postgres
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.dev
+    container_name: mindmap_api
     restart: unless-stopped
+    ports:
+      - "3333:3333"
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+    env_file:
+      - ./api/.env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mindmap_net
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    container_name: mindmap_client
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./client:/app
+      - /app/node_modules
     environment:
-      POSTGRES_USER: medassets
-      POSTGRES_PASSWORD: medassets_dev_password
-      POSTGRES_DB: medassets
+      - VITE_API_URL=http://localhost:3333
+    depends_on:
+      - api
+    networks:
+      - mindmap_net
+
+  db:
+    image: postgres:16-alpine
+    container_name: mindmap_db
+    restart: unless-stopped
     ports:
       - "5432:5432"
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: ${DB_DATABASE:-mindmap_db}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - medassets-network
+      - mindmap_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U medassets"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_DATABASE:-mindmap_db}"]
+      interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - mindmap_net
 
-  # Redis for caching and queues
   redis:
     image: redis:7-alpine
-    container_name: medassets-redis
+    container_name: mindmap_redis
     restart: unless-stopped
-    command: redis-server --appendonly yes
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
-    networks:
-      - medassets-network
+      - mindmap_redis_data:/data
+    command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
+      interval: 5s
+      timeout: 3s
       retries: 5
-
-  # Backend API
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: medassets-backend
-    restart: unless-stopped
-    environment:
-      NODE_ENV: development
-      DATABASE_URL: postgresql://medassets:medassets_dev_password@postgres:5432/medassets
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: your-jwt-secret-change-in-production
-      PORT: 3000
-    ports:
-      - "3000:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./backend/src:/app/src
-      - ./backend/prisma:/app/prisma
     networks:
-      - medassets-network
-    command: npm run start:prod
-
-  # Worker for async jobs
-  worker:
-    build:
-      context: ./worker
-      dockerfile: Dockerfile
-    container_name: medassets-worker
-    restart: unless-stopped
-    environment:
-      NODE_ENV: development
-      DATABASE_URL: postgresql://medassets:medassets_dev_password@postgres:5432/medassets
-      REDIS_URL: redis://redis:6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./worker/src:/app/src
-    networks:
-      - medassets-network
-    command: npm run start
-
-  # Frontend Web App
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: medassets-frontend
-    restart: unless-stopped
-    environment:
-      VITE_API_URL: http://localhost:3000/api
-    ports:
-      - "80:80"
-    depends_on:
-      - backend
-    networks:
-      - medassets-network
-
-  # MinIO for file storage (S3-compatible)
-  minio:
-    image: minio/minio:latest
-    container_name: medassets-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: medassets
-      MINIO_ROOT_PASSWORD: medassets_minio_password
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-    networks:
-      - medassets-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
-
-  # Mailhog for email testing (development only)
-  mailhog:
-    image: mailhog/mailhog:latest
-    container_name: medassets-mailhog
-    restart: unless-stopped
-    ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
-    networks:
-      - medassets-network
+      - mindmap_net
 
 volumes:
-  postgres_data:
-    driver: local
-  redis_data:
-    driver: local
-  minio_data:
-    driver: local
+  mindmap_pg_data:
+  mindmap_redis_data:
 
 networks:
-  medassets-network:
+  mindmap_net:
     driver: bridge

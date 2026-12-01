@@ -1,82 +1,44 @@
 # Dependencies
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
 # Build outputs
-dist/
 build/
-*.tsbuildinfo
+dist/
+dist-ssr/
+coverage/
+public/assets
 
-# Environment variables
+# Temporary & local database files
+**/tmp/*
+!**/tmp/.gitkeep
+*.sqlite
+*.sqlite3
+*.db
+
+# Environment & secrets
 .env
-.env.local
-.env.*.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.project
-.classpath
-.settings/
+.env.*
+!.env.example
+!.env.test
 
 # Logs
 logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Testing
-coverage/
-*.lcov
-.nyc_output/
+# Editors & IDE
+.fleet/
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
-# Prisma
-*.db
-*.db-journal
-
-# Docker
-*.env.docker
-
-# Temp files
-tmp/
-temp/
-*.tmp
-
-# Build artifacts
-*.pid
-*.seed
-*.pid.lock
-
-# React Native
-.expo/
-.expo-shared/
-
-# iOS
-ios/Pods/
-ios/build/
-
-# Android
-android/.gradle/
-android/build/
-android/app/build/
-
-# Backend specific
-backend/uploads/
-
-# Frontend specific
-frontend/.cache/
-
-# Worker specific
-worker/logs/
+# OS
+.DS_Store
+Thumbs.db

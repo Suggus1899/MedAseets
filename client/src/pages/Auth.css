@@ -1,0 +1,223 @@
+.sd-auth-page {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sd-cream);
+  color: var(--sd-ink);
+}
+
+.sd-auth-main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 44px 24px;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(248, 224, 211, 0.9) 0%, transparent 55%),
+    radial-gradient(circle at 85% 100%, rgba(251, 223, 160, 0.4) 0%, transparent 52%);
+}
+
+.sd-auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--sd-cream-soft);
+  padding: 38px 36px 32px;
+  border-radius: 26px;
+  border: 1px solid var(--sd-border);
+  box-shadow: 0 30px 70px -40px rgba(94, 63, 40, 0.75);
+}
+
+.sd-auth-logo-chip {
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  background: var(--sd-cream);
+  border: 1px solid var(--sd-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  box-shadow: 0 18px 34px -22px rgba(36, 31, 28, 0.75);
+}
+
+.sd-auth-logo-chip img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+}
+
+.sd-auth-title {
+  margin: 0 0 8px 0;
+  text-align: center;
+  font-family: var(--sd-display);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink);
+}
+
+.sd-auth-subtitle {
+  margin: 0 0 26px 0;
+  text-align: center;
+  color: var(--sd-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.sd-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sd-auth-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sd-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sd-auth-field label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--sd-ink);
+}
+
+.sd-auth-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sd-border);
+  background: #fffdf8;
+  color: var(--sd-ink);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sd-auth-input::placeholder {
+  color: #b4a496;
+}
+
+.sd-auth-input:focus {
+  border-color: var(--sd-green);
+  box-shadow: 0 0 0 3px rgba(103, 150, 105, 0.16);
+}
+
+.sd-auth-help {
+  font-size: 11px;
+  color: #8a7b6d;
+}
+
+.sd-auth-error {
+  background: rgba(200, 104, 105, 0.14);
+  color: #a13f43;
+  border: 1px solid rgba(200, 104, 105, 0.4);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sd-auth-submit {
+  width: 100%;
+  padding: 13px 24px;
+  background: var(--sd-green);
+  color: #fffdf8;
+  border: none;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 16px 30px -18px rgba(103, 150, 105, 0.95);
+}
+
+.sd-auth-submit:hover:not(:disabled) {
+  background: #5c8a5e;
+  transform: translateY(-1px);
+}
+
+.sd-auth-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sd-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--sd-muted);
+  font-size: 12px;
+  margin: 20px 0 14px;
+}
+
+.sd-auth-divider::before,
+.sd-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--sd-border);
+}
+
+.sd-auth-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 24px;
+  background: #fffdf8;
+  color: var(--sd-ink);
+  border: 1.5px solid var(--sd-border);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sd-auth-google:hover {
+  background: #fff;
+  border-color: var(--sd-border-strong, #d9bda6);
+}
+
+.sd-auth-google svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.sd-auth-alt {
+  text-align: center;
+  margin: 22px 0 0;
+  font-size: 13px;
+  color: var(--sd-muted);
+}
+
+.sd-auth-alt a {
+  color: var(--sd-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sd-auth-alt a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 420px) {
+  .sd-auth-card {
+    padding: 30px 22px 26px;
+  }
+
+  .sd-auth-row {
+    grid-template-columns: 1fr;
+  }
+}
