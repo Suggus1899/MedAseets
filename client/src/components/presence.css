@@ -1,0 +1,97 @@
+/* Presencia de colaboradores: cursores, contornos de nodo y panel de actividad */
+.sd-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 5;
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+.sd-cursor-name,
+.sd-peer-tag {
+  display: inline-block;
+  color: #fff;
+  font: 600 11px/1 Inter, system-ui, sans-serif;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px -6px rgba(36, 31, 28, 0.6);
+}
+.sd-cursor-name {
+  position: relative;
+  left: 12px;
+  top: -2px;
+}
+.sd-peer-outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border: 2px solid;
+  border-radius: 18px;
+  z-index: 4;
+  transition: transform 140ms ease, width 140ms ease, height 140ms ease, opacity 140ms ease;
+  animation: sd-peer-in 180ms ease-out;
+}
+.sd-peer-outline[data-editing] {
+  border-style: dashed;
+  animation: sd-peer-in 180ms ease-out, sd-peer-pulse 1.6s ease-in-out infinite;
+}
+/* Debajo del nodo: arriba queda la barra de herramientas del nodo seleccionado */
+.sd-peer-tags {
+  position: absolute;
+  top: 100%;
+  left: -2px;
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  transform-origin: 0 0;
+}
+.sd-activity {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+  display: grid;
+  gap: 4px;
+  max-width: min(320px, calc(100vw - 32px));
+  font: 500 12px/1.35 Inter, system-ui, sans-serif;
+  color: #4a4038;
+  background: rgba(255, 250, 243, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid #dcc4b1;
+  border-radius: 14px;
+  box-shadow: 0 10px 24px -14px rgba(36, 31, 28, 0.6);
+}
+.sd-activity li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  animation: sd-peer-in 200ms ease-out;
+}
+.sd-activity i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  align-self: center;
+}
+.sd-activity b {
+  font-weight: 700;
+  color: #241f1c;
+}
+.sd-activity-more {
+  color: #8a7b6d;
+}
+@keyframes sd-peer-in {
+  from { opacity: 0; transform-origin: center; }
+  to { opacity: 1; }
+}
+@keyframes sd-peer-pulse {
+  50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-cursor, .sd-peer-outline { transition: none; }
+  .sd-peer-outline, .sd-peer-outline[data-editing], .sd-activity li { animation: none; }
+}

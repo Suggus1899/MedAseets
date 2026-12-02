@@ -4,6 +4,7 @@ import { Secret } from '@adonisjs/core/helpers'
 import ws, { type PresenceUser } from '#services/ws'
 import MindMap from '#models/mind_map'
 import User from '#models/user'
+import { sanitizePresence } from '#services/presence'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const USER_COLORS = ['#557a54', '#5574a1', '#5f8f96', '#b07a2a', '#c86869', '#b44c71', '#7a9a6f']
@@ -90,7 +91,13 @@ app.ready(async () => {
           socket.emit('load-state', stateBuffer)
         }
 
+        // Avisa de que el estado guardado ya se envió: el cliente solo crea la
+        // idea central inicial si, llegado este punto, el mapa sigue vacío.
+        socket.emit('map-ready')
+
         socket.to(mapId).emit('request-state')
+        // Los demás reenvían su presencia para que quien entra los vea al instante
+        socket.to(mapId).emit('presence-request')
       } catch (err) {
         logger.error({ err, mapId }, 'Error al unirse al mapa')
         socket.emit('map-error', { message: 'Error al cargar el mapa' })
@@ -100,6 +107,31 @@ app.ready(async () => {
     socket.on('sync-update', (mapId: unknown, update: unknown) => {
       if (typeof mapId !== 'string' || !socket.rooms.has(mapId)) return
       socket.to(mapId).emit('sync-update', update)
+    })
+
+    let lastPresence: ReturnType<typeof sanitizePresence> | null = null
+    let lastPresenceAt = 0
+    socket.on('presence-update', (mapId: unknown, payload: unknown) => {
+      if (typeof mapId !== 'string' || !socket.rooms.has(mapId)) return
+
+      const presence = sanitizePresence(payload)
+
+      // Los movimientos de cursor llegan muy seguido: se descartan los excesivos,
+      // pero nunca un cambio de selección o de edición.
+      const now = Date.now()
+      const onlyCursorChanged =
+        lastPresence !== null &&
+        lastPresence.selectedNodeId === presence.selectedNodeId &&
+        lastPresence.editingNodeId === presence.editingNodeId
+      if (onlyCursorChanged && now - lastPresenceAt < 25) return
+      lastPresence = presence
+      lastPresenceAt = now
+
+      socket.to(mapId).emit('presence', {
+        socketId: socket.id,
+        user: buildPresenceUser(user),
+        ...presence,
+      })
     })
 
     socket.on('save-state', async (mapId: unknown, state: unknown, snapshot?: unknown) => {
@@ -142,6 +174,7 @@ app.ready(async () => {
       for (const mapId of joinedMaps) {
         const users = await ws.removePresence(mapId, socket.id)
         ws.io?.to(mapId).emit('room-users', users)
+        ws.io?.to(mapId).emit('presence-left', { socketId: socket.id })
       }
       joinedMaps.clear()
     })

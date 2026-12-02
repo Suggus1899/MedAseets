@@ -32,6 +32,10 @@ import { AuthCard, GoogleIcon } from './components/AuthCard'
 import { SiteHeader } from './components/SiteHeader'
 import { SiteFooter } from './components/SiteFooter'
 import { MindMapNode } from './components/MindMapNode'
+import { PresenceActivity, PresenceLayer } from './components/PresenceLayer'
+import { DialogsProvider } from './components/Dialogs'
+import { useDialogs } from './components/useDialogs'
+import { usePresence, type PresenceUser } from './hooks/usePresence'
 import {
   BRANCH_COLORS,
   computeChildPlacement,
@@ -46,13 +50,6 @@ interface MindMapSummary {
   title: string
   createdAt: string
   updatedAt?: string
-}
-
-interface PresenceUser {
-  id: number
-  name: string
-  initials: string
-  color: string
 }
 
 const nodeTypes = { editable: MindMapNode }
@@ -298,7 +295,9 @@ function Dashboard() {
   const userName = localStorage.getItem('userName')
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3333'
 
+  const { prompt, confirm, toast } = useDialogs()
   const [maps, setMaps] = useState<MindMapSummary[]>([])
+  const [loadingMaps, setLoadingMaps] = useState(true)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -319,16 +318,26 @@ function Dashboard() {
         if (response.ok) {
           const data = await response.json()
           setMaps(data)
+        } else {
+          toast('No se pudieron cargar tus mapas.', 'error')
         }
       } catch (error) {
         console.error('Error cargando mapas:', error)
+        toast('No se pudo conectar con el servidor.', 'error')
+      } finally {
+        setLoadingMaps(false)
       }
     }
     fetchMaps()
-  }, [apiUrl, navigate])
+  }, [apiUrl, navigate, toast])
 
   const handleCreateMap = async () => {
-    const title = window.prompt('¿Qué nombre le pondrás a este mapa?', 'Mi Nuevo Mapa')
+    const title = await prompt({
+      title: 'Nuevo mapa',
+      message: '¿Qué nombre le pondrás a este mapa?',
+      initial: 'Mi Nuevo Mapa',
+      confirmLabel: 'Crear mapa',
+    })
     if (title === null) return
 
     try {
@@ -344,19 +353,26 @@ function Dashboard() {
 
       const data = await response.json()
       if (!response.ok) {
-        alert('Hubo un error al crear el mapa.')
+        toast('Hubo un error al crear el mapa.', 'error')
         return
       }
       navigate(`/map/${data.id}`)
     } catch (error) {
       console.error('Error al crear el mapa:', error)
+      toast('No se pudo conectar con el servidor.', 'error')
     }
   }
 
   const handleRenameMap = async (e: React.MouseEvent, mapId: string, currentTitle: string) => {
     e.stopPropagation()
 
-    const newTitle = window.prompt('Cambiar nombre del mapa:', currentTitle)
+    const newTitle = (
+      await prompt({
+        title: 'Cambiar nombre',
+        initial: currentTitle,
+        confirmLabel: 'Guardar',
+      })
+    )?.trim()
     if (!newTitle || newTitle === currentTitle) return
 
     try {
@@ -372,16 +388,26 @@ function Dashboard() {
 
       if (response.ok) {
         setMaps((prev) => prev.map((map) => (map.id === mapId ? { ...map, title: newTitle } : map)))
+        toast('Nombre actualizado.', 'success')
+      } else {
+        toast('No se pudo cambiar el nombre.', 'error')
       }
     } catch (error) {
       console.error('Error al renombrar:', error)
+      toast('No se pudo conectar con el servidor.', 'error')
     }
   }
 
   const handleDeleteMap = async (e: React.MouseEvent, mapId: string, title: string) => {
     e.stopPropagation()
 
-    if (!window.confirm(`¿Eliminar el mapa "${title}"? Esta acción no se puede deshacer.`)) return
+    const accepted = await confirm({
+      title: 'Eliminar mapa',
+      message: `¿Eliminar el mapa "${title}"? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    })
+    if (!accepted) return
 
     try {
       const token = localStorage.getItem('token')
@@ -394,18 +420,22 @@ function Dashboard() {
 
       if (response.ok) {
         setMaps((prev) => prev.filter((map) => map.id !== mapId))
+        toast('Mapa eliminado.', 'success')
       } else {
-        alert('No se pudo eliminar el mapa.')
+        toast('No se pudo eliminar el mapa.', 'error')
       }
     } catch (error) {
       console.error('Error al eliminar:', error)
+      toast('No se pudo conectar con el servidor.', 'error')
     }
   }
 
   const handleCopyLink = (e: React.MouseEvent, mapId: string) => {
     e.stopPropagation()
     const url = `${window.location.origin}/map/${mapId}`
-    navigator.clipboard.writeText(url)
+    navigator.clipboard
+      .writeText(url)
+      .catch(() => toast('No se pudo copiar el enlace.', 'error'))
 
     setCopiedId(mapId)
     setTimeout(() => setCopiedId(null), 2000)
@@ -442,7 +472,10 @@ function Dashboard() {
       <SiteHeader
         right={
           <>
-            <span style={{ color: '#3a332d', fontSize: '14px', fontWeight: 500 }}>
+            <span
+              className="sd-greeting"
+              style={{ color: '#3a332d', fontSize: '14px', fontWeight: 500 }}
+            >
               Hola, <strong style={{ color: '#241f1c' }}>{userName}</strong>
             </span>
             <button onClick={handleLogout} style={styles.buttonSecondary}>
@@ -487,7 +520,21 @@ function Dashboard() {
           </button>
         </div>
 
-        {maps.length === 0 ? (
+        {loadingMaps ? (
+          <div
+            aria-busy="true"
+            aria-label="Cargando tus mapas"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+              gap: '20px',
+            }}
+          >
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="sd-skeleton" />
+            ))}
+          </div>
+        ) : maps.length === 0 ? (
           <div
             style={{
               textAlign: 'center',
@@ -526,8 +573,19 @@ function Dashboard() {
               return (
               <div
                 key={map.id}
+                className="sd-map-card"
+                role="link"
+                tabIndex={0}
+                aria-label={`Abrir mapa ${map.title}`}
                 onClick={() => navigate(`/map/${map.id}`)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    navigate(`/map/${map.id}`)
+                  }
+                }}
                 style={{
+                  ['--sd-i' as string]: index,
                   background: `linear-gradient(160deg, ${accent}1f 0%, ${palette.creamSoft} 72%)`,
                   border: `1px solid ${palette.border}`,
                   borderRadius: '14px',
@@ -655,9 +713,12 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved')
   const [roomUsers, setRoomUsers] = useState<PresenceUser[]>([])
   const [copiedLink, setCopiedLink] = useState(false)
+  const { peers, publish: publishPresence } = usePresence(mapId)
 
   const hasFittedInitialRef = useRef(false)
   const colorCursorRef = useRef(0)
+  // Ramas que acabo de crear: si otra persona crea otra en el mismo hueco a la vez, se separan.
+  const recentOwnNodesRef = useRef(new Map<string, number>())
 
   const token = localStorage.getItem('token')
   const userName = localStorage.getItem('userName')
@@ -768,6 +829,7 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
         targetHandle
       )
 
+      recentOwnNodesRef.current.set(newId, Date.now())
       doc.transact(() => {
         yNodes.set(newId, newNode)
         yEdges.set(newEdge.id, newEdge)
@@ -1019,8 +1081,34 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
       })
     }
 
+    // Dos personas pueden pulsar «+ Rama» a la vez sobre el mismo nodo y calcular el mismo
+    // hueco. Al llegar la rama remota, solo la de id mayor se desplaza (desempate determinista).
+    const separateCollidingBranches = (event: Y.YMapEvent<MindMapFlowNode>) => {
+      if (event.transaction.origin !== 'remote') return
+      const now = Date.now()
+      event.changes.keys.forEach((change, remoteId) => {
+        if (change.action !== 'add') return
+        const remote = yNodes.get(remoteId)
+        if (!remote) return
+        recentOwnNodesRef.current.forEach((createdAt, ownId) => {
+          if (now - createdAt > 5000) {
+            recentOwnNodesRef.current.delete(ownId)
+            return
+          }
+          const own = yNodes.get(ownId)
+          if (!own || ownId < remoteId) return
+          const dx = Math.abs(own.position.x - remote.position.x)
+          const dy = Math.abs(own.position.y - remote.position.y)
+          if (dx < 40 && dy < 40) {
+            yNodes.set(ownId, { ...own, position: { x: own.position.x, y: own.position.y + 90 } })
+          }
+        })
+      })
+    }
+
     doc.on('update', handleDocUpdate)
     yNodes.observe(syncNodesToState)
+    yNodes.observe(separateCollidingBranches)
     yEdges.observe(syncEdgesToState)
 
     socket.on('connect', handleConnect)
@@ -1040,32 +1128,41 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
       socket.connect()
     }
 
-    const seedTimer = setTimeout(() => {
-      if (yNodes.size === 0) {
-        yNodes.set('root-1', {
-          id: 'root-1',
-          type: 'editable',
-          position: { x: 0, y: 0 },
-          data: {
-            label: 'Idea Central',
-            color: '#5574a1',
-            shape: 'root',
-            icon: '💡',
-          },
-        })
-        if (!hasFittedInitialRef.current) {
-          hasFittedInitialRef.current = true
-          requestAnimationFrame(() => fitView({ padding: 0.35, duration: 300 }))
+    let seedTimer: ReturnType<typeof setTimeout> | undefined
+    const handleMapReady = () => {
+      // El servidor ya envió el estado guardado. Se espera un instante a que los demás
+      // colaboradores respondan y solo entonces, si sigue vacío, se crea la idea central.
+      clearTimeout(seedTimer)
+      seedTimer = setTimeout(() => {
+        if (yNodes.size === 0) {
+          yNodes.set('root-1', {
+            id: 'root-1',
+            type: 'editable',
+            position: { x: 0, y: 0 },
+            data: {
+              label: 'Idea Central',
+              color: '#5574a1',
+              shape: 'root',
+              icon: '💡',
+            },
+          })
+          if (!hasFittedInitialRef.current) {
+            hasFittedInitialRef.current = true
+            requestAnimationFrame(() => fitView({ padding: 0.35, duration: 300 }))
+          }
         }
-      }
-    }, 900)
+      }, 600)
+    }
+    socket.on('map-ready', handleMapReady)
 
     return () => {
       cancelled = true
       clearTimeout(seedTimer)
+      socket.off('map-ready', handleMapReady)
       if (saveTimeout) clearTimeout(saveTimeout)
       doc.off('update', handleDocUpdate)
       yNodes.unobserve(syncNodesToState)
+      yNodes.unobserve(separateCollidingBranches)
       yEdges.unobserve(syncEdgesToState)
       socket.off('connect', handleConnect)
       socket.off('disconnect', handleDisconnect)
@@ -1095,6 +1192,29 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
 
   const selectedNode = useMemo(() => nodes.find((n) => n.selected), [nodes])
   const selectedEdge = useMemo(() => edges.find((e) => e.selected), [edges])
+  const selectedNodeId = selectedNode?.id ?? null
+
+  useEffect(() => {
+    publishPresence({ selectedNodeId })
+  }, [selectedNodeId, publishPresence])
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      publishPresence({ cursor: screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
+    },
+    [publishPresence, screenToFlowPosition]
+  )
+
+  // Una persona "edita" un nodo mientras tiene el cursor de escritura dentro de su texto o notas
+  const handleEditingFocus = useCallback(
+    (e: React.FocusEvent<HTMLDivElement>, focused: boolean) => {
+      const target = e.target as HTMLElement
+      if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA') return
+      const nodeId = target.closest('.react-flow__node')?.getAttribute('data-id') ?? null
+      publishPresence({ editingNodeId: focused ? nodeId : null })
+    },
+    [publishPresence]
+  )
 
   const onNodesChange = useCallback(
     (changes: NodeChange<MindMapFlowNode>[]) => {
@@ -1195,9 +1315,13 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
         overflow: 'hidden',
       }}
     >
-      <header style={styles.header}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+      <header className="sd-editor-header" style={styles.header}>
+        <div
+          className="sd-editor-left"
+          style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}
+        >
           <img
+            className="sd-editor-logo"
             src="/brand/logo.png"
             alt="Slide Draft"
             onClick={() => navigate('/dashboard')}
@@ -1210,8 +1334,12 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
               background: '#fffaf3',
             }}
           />
-          <button onClick={() => navigate('/dashboard')} style={styles.buttonSecondary}>
-            ← Volver
+          <button
+            onClick={() => navigate('/dashboard')}
+            style={styles.buttonSecondary}
+            aria-label="Volver al panel"
+          >
+            ←<span className="sd-label-long"> Volver</span>
           </button>
 
           {isEditingTitle ? (
@@ -1242,6 +1370,7 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
           ) : (
             <button
               type="button"
+              className="sd-editor-title"
               onClick={() => {
                 setEditingTitle(mapTitle)
                 setIsEditingTitle(true)
@@ -1267,6 +1396,7 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
           )}
 
           <div
+            className="sd-editor-status"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1287,15 +1417,21 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
                   boxShadow: isConnected ? '0 0 8px #679669' : 'none',
                 }}
               />
-              {isConnected ? 'En línea' : 'Desconectado'}
+              <span className="sd-editor-status-text">{isConnected ? 'En línea' : 'Desconectado'}</span>
             </span>
-            <span style={{ color: saveStatus === 'saving' ? '#b07a2a' : '#8a7b6d' }}>
+            <span
+              className="sd-editor-save"
+              style={{ color: saveStatus === 'saving' ? '#b07a2a' : '#8a7b6d' }}
+            >
               {saveStatus === 'saving' ? '• Guardando...' : '• Guardado'}
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div
+          className="sd-editor-right"
+          style={{ display: 'flex', alignItems: 'center', gap: '12px' }}
+        >
           {roomUsers.length > 0 && (
             <div
               style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
@@ -1340,10 +1476,12 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
               color: copiedLink ? '#fffdf8' : '#4a4038',
             }}
           >
-            {copiedLink ? '✓ Enlace copiado' : '🔗 Compartir'}
+            {copiedLink ? '✓' : '🔗'}
+            <span className="sd-label-long">{copiedLink ? ' Enlace copiado' : ' Compartir'}</span>
           </button>
 
           <span
+            className="sd-editor-user"
             style={{
               color: '#6f6157',
               fontSize: '13px',
@@ -1356,7 +1494,13 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
         </div>
       </header>
 
-      <div style={{ flex: 1, width: '100%', position: 'relative' }}>
+      <div
+        style={{ flex: 1, width: '100%', position: 'relative' }}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => publishPresence({ cursor: null })}
+        onFocus={(e) => handleEditingFocus(e, true)}
+        onBlur={(e) => handleEditingFocus(e, false)}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -1381,6 +1525,11 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
             nodeColor={(n) => (n.data as MindMapNodeData)?.color || '#5574a1'}
             maskColor="rgba(254, 244, 234, 0.72)"
           />
+
+          <PresenceLayer peers={peers} nodes={nodes} />
+          <Panel position="top-left">
+            <PresenceActivity peers={peers} nodes={nodes} />
+          </Panel>
 
           {selectedEdge && (
             <Panel position="top-center">
@@ -1496,6 +1645,9 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
 
           <Panel position="bottom-center">
             <div
+              className="sd-toolbar"
+              role="toolbar"
+              aria-label="Herramientas del mapa"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1575,6 +1727,7 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
+      <DialogsProvider>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
@@ -1586,6 +1739,7 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/map/:id" element={<MapRoom />} />
       </Routes>
+      </DialogsProvider>
     </BrowserRouter>
   )
 }
