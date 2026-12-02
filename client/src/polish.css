@@ -266,7 +266,14 @@
 }
 
 .sd-toolbar {
+  /* El panel centrado de React Flow solo dispone de la mitad del ancho:
+     sin esto los botones se parten en dos líneas. */
+  width: max-content;
   max-width: calc(100vw - 16px);
+}
+
+.sd-toolbar button {
+  white-space: nowrap;
 }
 
 @media (max-width: 720px) {

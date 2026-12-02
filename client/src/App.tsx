@@ -435,10 +435,11 @@ function Dashboard() {
     const url = `${window.location.origin}/map/${mapId}`
     navigator.clipboard
       .writeText(url)
-      .catch(() => toast('No se pudo copiar el enlace.', 'error'))
-
-    setCopiedId(mapId)
-    setTimeout(() => setCopiedId(null), 2000)
+      .then(() => {
+        setCopiedId(mapId)
+        setTimeout(() => setCopiedId(null), 2000)
+      })
+      .catch(() => toast(`No se pudo copiar el enlace. Cópialo a mano: ${url}`, 'error'))
   }
 
   const handleLogout = async () => {
@@ -690,6 +691,7 @@ function MapRoom() {
 }
 
 function MapRoomCanvas({ mapId }: { mapId: string }) {
+  const { toast } = useDialogs()
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3333'
   const { fitView, screenToFlowPosition } = useReactFlow()
   const navigate = useNavigate()
@@ -929,9 +931,13 @@ function MapRoomCanvas({ mapId }: { mapId: string }) {
   }
 
   const handleShareLink = () => {
-    navigator.clipboard.writeText(window.location.href)
-    setCopiedLink(true)
-    setTimeout(() => setCopiedLink(false), 2000)
+    navigator.clipboard
+      .writeText(window.location.href)
+      .then(() => {
+        setCopiedLink(true)
+        setTimeout(() => setCopiedLink(false), 2000)
+      })
+      .catch(() => toast(`No se pudo copiar el enlace. Cópialo de la barra de direcciones.`, 'error'))
   }
 
   useEffect(() => {

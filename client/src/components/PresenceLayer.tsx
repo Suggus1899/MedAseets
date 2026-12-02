@@ -21,6 +21,8 @@ export function PresenceLayer({
   nodes: MindMapFlowNode[]
 }) {
   const zoom = useStore((state) => state.transform[2])
+  // Compensa el zoom para que las etiquetas se lean, sin crecer sin límite al alejarse.
+  const labelScale = Math.min(1 / zoom, 1.6)
 
   const highlighted = nodes
     .map((node) => ({
@@ -47,7 +49,7 @@ export function PresenceLayer({
               borderColor: lead.user.color,
             }}
           >
-            <div className="sd-peer-tags" style={{ transform: `scale(${1 / zoom})` }}>
+            <div className="sd-peer-tags" style={{ transform: `scale(${labelScale})` }}>
               {onIt.map((p) => (
                 <span key={p.socketId} className="sd-peer-tag" style={{ background: p.user.color }}>
                   {p.user.name}
@@ -71,7 +73,7 @@ export function PresenceLayer({
           >
             <div
               style={{
-                transform: `scale(${1 / zoom})`,
+                transform: `scale(${labelScale})`,
                 transformOrigin: '0 0',
               }}
             >

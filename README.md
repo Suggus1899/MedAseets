@@ -67,3 +67,13 @@ Las respuestas de `POST /api/signup` y `POST /api/login` vienen envueltas: `{ "d
 - `npm run dev` — Servidor de desarrollo Vite (`:5173`)
 - `npm run build` — Compilación TypeScript + Vite
 - `npm run lint` — ESLint
+
+## Documentación
+
+Toda la documentación está en [`docs/`](docs/) (Markdown) y en PDF en [`docs/pdf/`](docs/pdf/):
+
+- [Manual de usuario](docs/manual-usuario.md) — paso a paso.
+- [Instalación y ejecución](docs/instalacion.md).
+- [Documentación técnica](docs/documentacion-tecnica.md).
+- [Guía rápida de usuario](docs/guia-rapida-usuario.md).
+- [Informe de estado](docs/estado-del-proyecto.md) — módulos terminados y por desarrollar.
